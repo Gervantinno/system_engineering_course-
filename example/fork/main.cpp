@@ -1,5 +1,7 @@
 #include <stdio.h>
+#include <sys/mman.h>
 #include <unistd.h>
+#include <signal.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 
@@ -27,7 +29,7 @@ int main()
         printf("parent process..\n");
         printf("wait for child to complete the task..\n");
 
-        int status = 0;
+    int status = 0;
 
         pid_t pid_ = wait(&status);
         if (pid_ == pid)
