@@ -1,9 +1,25 @@
 #pragma once
 
+#include <condition_variable>
+#include <exception>
 #include <memory>
-#include <cassert>
+#include <mutex>
+#include <variant>
+#include <utility>
 
 namespace stdlike {
+
+namespace detail {
+
+template <typename T>
+struct SharedState {
+  std::mutex m;
+  std::condition_variable cv;
+  bool ready{false};
+  std::variant<T, std::exception_ptr> result;
+};
+
+}  // namespace detail
 
 template <typename T>
 class Future {
@@ -22,15 +38,25 @@ class Future {
   // One-shot
   // Wait for result (value or exception)
   T Get() {
-    throw std::runtime_error("Not implemented");
+    if (!state_) {
+      return T{};
+    }
+
+    std::unique_lock<std::mutex> lk(state_->m);
+    state_->cv.wait(lk, [s = state_.get()] { return s->ready; });
+
+    if (std::holds_alternative<std::exception_ptr>(state_->result)) {
+      std::rethrow_exception(std::get<std::exception_ptr>(state_->result));
+    }
+
+    return std::get<T>(std::move(state_->result));
   }
 
  private:
-  Future() {
-  }
+  explicit Future(std::shared_ptr<detail::SharedState<T>> s) : state_(std::move(s)) {}
 
  private:
-  // ???
+  std::shared_ptr<detail::SharedState<T>> state_;
 };
 
 }  // namespace stdlike
